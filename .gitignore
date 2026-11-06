@@ -1,0 +1,4 @@
+bin/
+build/
+instances/generated.txt
+*.o
