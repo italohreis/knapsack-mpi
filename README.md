@@ -11,20 +11,15 @@ sudo apt update
 sudo apt install build-essential openmpi-bin libopenmpi-dev python3
 ```
 
-## 2. Formato da instância
+## 2. Instância da versão MPI
 
-O arquivo de entrada é texto simples:
+A versão MPI utiliza uma instância definida diretamente em
+`src/knapsack_mpi.c`, com a capacidade e os itens declarados no início da
+função `main`. Para testar outros valores, altere essas declarações e
+recompile o projeto.
 
-```text
-CAPACIDADE QUANTIDADE_DE_ITENS
-PESO_1 VALOR_1
-PESO_2 VALOR_2
-...
-```
-
-Exemplo: `instances/exemplo_20.txt`.
-
-A implementação aceita de 1 a 63 itens. Pesos e valores devem ser inteiros não negativos e suas somas devem caber em um inteiro sem sinal de 64 bits.
+A implementação aceita de 1 a 63 itens. Pesos e valores devem ser inteiros não
+negativos e suas somas devem caber em um inteiro sem sinal de 64 bits.
 
 ## 3. Compilação
 
@@ -45,18 +40,18 @@ Os executáveis ficam em `bin/`.
 
 ## 4. Execução
 
-Versão sequencial:
+Versão sequencial, que ainda utiliza um arquivo de entrada:
 
 ```bash
 ./bin/knapsack_seq instances/exemplo_20.txt
 ```
 
-Versão MPI com 2, 4 ou 8 processos:
+Versão MPI, que utiliza os itens definidos no código, com 2, 4 ou 8 processos:
 
 ```bash
-mpirun -np 2 ./bin/knapsack_mpi instances/exemplo_20.txt
-mpirun -np 4 ./bin/knapsack_mpi instances/exemplo_20.txt
-mpirun -np 8 ./bin/knapsack_mpi instances/exemplo_20.txt
+mpirun -np 2 ./bin/knapsack_mpi
+mpirun -np 4 ./bin/knapsack_mpi
+mpirun -np 8 ./bin/knapsack_mpi
 ```
 
 Se o Open MPI bloquear a execução com mais processos do que slots disponíveis, em um ambiente local de testes pode-se utilizar:
@@ -67,7 +62,7 @@ mpirun --use-hwthread-cpus -np 8 ./bin/knapsack_mpi instances/exemplo_20.txt
 
 Isso permite usar os processadores lógicos disponíveis, mas não significa que existam oito núcleos físicos.
 
-## 5. Gerar instâncias maiores
+## 5. Gerar instâncias para a versão sequencial
 
 O gerador usa uma semente fixa por padrão, então os mesmos parâmetros produzem a mesma instância:
 
@@ -81,7 +76,13 @@ A capacidade é calculada como uma porcentagem da soma dos pesos. O padrão é 3
 
 ## 6. Como a distribuição funciona
 
-O processo 0 lê a instância e distribui capacidade e itens com `MPI_Bcast`. O espaço de busca, com `2^n` combinações, é dividido de forma simples: cada processo começa em um índice diferente e avança pulando a quantidade de processos. Cada processo procura a melhor solução entre as combinações que recebeu. Ao final, `MPI_Gather` reúne os melhores resultados locais e o processo 0 seleciona o melhor resultado global.
+Todos os processos MPI possuem a mesma capacidade e os mesmos itens, definidos
+diretamente no código. O espaço de busca, com `2^n` combinações, é dividido de
+forma simples: cada processo começa em um índice diferente e avança pulando a
+quantidade de processos. Cada processo procura a melhor solução entre as
+combinações que recebeu. Ao final, `MPI_Gather` reúne os melhores resultados
+locais por `MPI_Send`/`MPI_Recv` e o processo 0 seleciona o melhor resultado
+global. O processo 0 também executa sua própria parte da busca.
 
 A enumeração usa uma máscara de bits: cada combinação é representada por um número, e cada bit indica se um item entra ou não na mochila. Para distribuir o trabalho, o processo 0 avalia as combinações 0, `quantidade_de_processos`, `2 * quantidade_de_processos` etc.; o processo 1 começa em 1; e assim por diante. Dessa forma, os processos dividem a busca sem que seja necessário criar estruturas complexas.
 
@@ -89,11 +90,13 @@ Em caso de empate, as implementações adotam a mesma regra: maior valor; depois
 
 ## 7. Validação e experimento
 
-Primeiro, execute as duas versões com a mesma instância e confira se elas retornam o mesmo valor, peso e conjunto de itens:
+Primeiro, execute a versão sequencial com uma instância e a versão MPI com os
+valores equivalentes definidos em `src/knapsack_mpi.c`. Confira se elas
+retornam o mesmo valor, peso e conjunto de itens:
 
 ```bash
 ./bin/knapsack_seq instances/exemplo_20.txt
-mpirun -np 4 ./bin/knapsack_mpi instances/exemplo_20.txt
+mpirun -np 4 ./bin/knapsack_mpi
 ```
 
 Depois repita com 1, 2, 4 e 8 processos e com instâncias de tamanhos diferentes. Anote os tempos e calcule:
