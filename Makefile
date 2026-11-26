@@ -6,6 +6,7 @@ LDFLAGS =
 BIN_DIR = bin
 BUILD_DIR = build
 COMMON_SRC = src/knapsack_common.c
+INSTANCE_HEADER = include/knapsack_instance.h
 
 .PHONY: all sequential mpi clean
 
@@ -21,10 +22,10 @@ $(BIN_DIR) $(BUILD_DIR):
 $(BUILD_DIR)/knapsack_common.o: $(COMMON_SRC) include/knapsack.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BIN_DIR)/knapsack_seq: src/knapsack_seq.c $(BUILD_DIR)/knapsack_common.o include/knapsack.h | $(BIN_DIR)
+$(BIN_DIR)/knapsack_seq: src/knapsack_seq.c $(BUILD_DIR)/knapsack_common.o include/knapsack.h $(INSTANCE_HEADER) | $(BIN_DIR)
 	$(CC) $(CFLAGS) src/knapsack_seq.c $(BUILD_DIR)/knapsack_common.o $(LDFLAGS) -o $@
 
-$(BIN_DIR)/knapsack_mpi: src/knapsack_mpi.c $(BUILD_DIR)/knapsack_common.o include/knapsack.h | $(BIN_DIR)
+$(BIN_DIR)/knapsack_mpi: src/knapsack_mpi.c $(BUILD_DIR)/knapsack_common.o include/knapsack.h $(INSTANCE_HEADER) | $(BIN_DIR)
 	$(MPICC) $(CFLAGS) src/knapsack_mpi.c $(BUILD_DIR)/knapsack_common.o $(LDFLAGS) -o $@
 
 clean:

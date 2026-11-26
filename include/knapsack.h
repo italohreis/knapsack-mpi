@@ -1,11 +1,7 @@
 #ifndef KNAPSACK_H
 #define KNAPSACK_H
 
-#include <stddef.h>
 #include <stdint.h>
-
-#define KNAPSACK_MAX_ITEMS 63
-#define KNAPSACK_ERROR_SIZE 256
 
 typedef struct {
     uint64_t peso;
@@ -17,10 +13,6 @@ typedef struct {
     uint64_t peso;
     uint64_t mascara;
 } Solucao;
-
-int carregar_instancia(const char *caminho, uint64_t *capacidade,
-                       int *quantidade_itens, Item **itens,
-                       char *erro, size_t tamanho_erro);
 
 Solucao resolver_mochila(const Item *itens, int quantidade_itens,
                          uint64_t capacidade, uint64_t primeiro_indice,

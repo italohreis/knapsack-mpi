@@ -1,4 +1,5 @@
 #include "knapsack.h"
+#include "knapsack_instance.h"
 
 #include <inttypes.h>
 #include <mpi.h>
@@ -8,24 +9,18 @@
 int main(int argc, char **argv) {
     MPI_Init(&argc, &argv);
 
-    int classificacao = 0;
+    int id_processo = 0;
     int quantidade_processos = 0;
-    MPI_Comm_rank(MPI_COMM_WORLD, &classificacao);
+    MPI_Comm_rank(MPI_COMM_WORLD, &id_processo);
     MPI_Comm_size(MPI_COMM_WORLD, &quantidade_processos);
 
-    const uint64_t capacidade = 50;
-    const Item itens[] = {
-        { .peso = 10, .valor = 60 },
-        { .peso = 20, .valor = 100 },
-        { .peso = 30, .valor = 120 },
-        { .peso = 15, .valor = 80 },
-        { .peso = 5, .valor = 30 }
-    };
-    const int quantidade_itens = (int)(sizeof(itens) / sizeof(itens[0]));
+    const uint64_t capacidade = KNAPSACK_CAPACITY;
+    const Item *itens = KNAPSACK_ITEMS;
+    const int quantidade_itens = KNAPSACK_ITEM_COUNT;
     const double inicio_mpi = MPI_Wtime();
     const uint64_t total_combinacoes = UINT64_C(1) << quantidade_itens;
 
-    if (classificacao == 0) {
+    if (id_processo == 0) {
         /*
          * O mestre envia a cada trabalhador sua tarefa. A tarefa é definida
          * por um índice inicial e pelo passo usado na busca.
@@ -38,9 +33,13 @@ int main(int argc, char **argv) {
 
         Solucao melhor_global = resolver_mochila(itens, quantidade_itens, capacidade, 0, tarefa[1]);
 
+        printf("Processo 0 retornou: valor=%" PRIu64 ", peso=%" PRIu64 ", mascara=%" PRIu64 "\n", melhor_global.valor, melhor_global.peso, melhor_global.mascara);
+
         for (int processo = 1; processo < quantidade_processos; ++processo) {
             uint64_t resultado[3];
             MPI_Recv(resultado, 3, MPI_UINT64_T, processo, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
+            printf("Processo %d retornou: valor=%" PRIu64 ", peso=%" PRIu64 ", mascara=%" PRIu64 "\n", processo, resultado[0], resultado[1], resultado[2]);
 
             Solucao candidata = {
                 .valor = resultado[0],
@@ -53,7 +52,7 @@ int main(int argc, char **argv) {
         }
 
         double tempo_decorrido = MPI_Wtime() - inicio_mpi;
-        printf("=== Mochila 0/1 — versão MPI ===\n");
+        printf("\n=== Mochila 0/1 — versão MPI ===\n");
         printf("Itens: %d | Combinações: %" PRIu64 " | Processos: %d\n", quantidade_itens, total_combinacoes, quantidade_processos);
         imprimir_solucao(&melhor_global, itens, quantidade_itens, capacidade, tempo_decorrido, "Tempo MPI (busca + comunicação)");
     } else {
