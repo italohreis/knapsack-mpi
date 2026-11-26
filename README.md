@@ -13,12 +13,10 @@ sudo apt install build-essential openmpi-bin libopenmpi-dev
 
 ## 2. Instância do problema
 
-As versões sequencial e MPI utilizam a mesma instância definida diretamente no
-código-fonte, com a capacidade e os itens declarados no início da função `main`
-de cada programa. A instância atual usa 25 itens e capacidade 50, totalizando
-33.554.432 combinações. Esse tamanho foi escolhido para que a busca seja suficientemente
-longa para demonstrar o speedup sem tornar a execução inviável. Para testar
-outros valores, altere essas declarações nas duas versões e recompile o projeto.
+As versões sequencial e MPI utilizam a mesma instância, definida em
+`include/knapsack_instance.h`. A instância atual tem 25 itens e capacidade 50,
+totalizando 33.554.432 combinações. Para testar outros valores, altere a
+capacidade ou os itens nesse arquivo e recompile o projeto.
 
 A implementação aceita de 1 a 63 itens. Pesos e valores devem ser inteiros não
 negativos e suas somas devem caber em um inteiro sem sinal de 64 bits.
@@ -66,14 +64,12 @@ Isso permite usar os processadores lógicos disponíveis, mas não significa que
 
 ## 5. Como a distribuição funciona
 
-Todos os processos MPI possuem a mesma capacidade e os mesmos itens, definidos
-diretamente no código. O espaço de busca, com `2^n` combinações, é dividido de
-forma simples: cada processo começa em um índice diferente e avança pulando a
-quantidade de processos. Cada processo procura a melhor solução entre as
-combinações que recebeu. Ao final, `MPI_Gather` reúne os melhores resultados
-locais por `MPI_Send`/`MPI_Recv` e o processo 0 seleciona o melhor resultado
-global. O processo 0 também executa sua própria parte da busca.
+Todos os processos usam os mesmos dados, definidos em
+`include/knapsack_instance.h`. O processo 0 envia tarefas aos trabalhadores com
+`MPI_Send` e também calcula uma parte da busca. Cada trabalhador recebe sua
+tarefa com `MPI_Recv`, calcula sua melhor solução e a envia de volta. O processo
+0 recebe os resultados e seleciona a melhor solução global.
 
-A enumeração usa uma máscara de bits: cada combinação é representada por um número, e cada bit indica se um item entra ou não na mochila. Para distribuir o trabalho, o processo 0 avalia as combinações 0, `quantidade_de_processos`, `2 * quantidade_de_processos` etc.; o processo 1 começa em 1; e assim por diante. Dessa forma, os processos dividem a busca sem que seja necessário criar estruturas complexas.
-
-Em caso de empate, as implementações adotam a mesma regra: maior valor; depois menor peso; depois menor máscara de seleção. Isso torna o resultado determinístico e facilita a comparação.
+A busca é dividida entre os processos; cada um começa em um ponto diferente e
+avança pelo total de processos. Em caso de empate, vence a solução de maior
+valor e, depois, de menor peso.
